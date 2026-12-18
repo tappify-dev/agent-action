@@ -1,0 +1,104 @@
+name: Run a Tappify fix
+description: Runs the agent on the checked-out commit, runs the project's check, and saves the changed files as an artifact.
+inputs:
+  agent:
+    description: The agent that makes the change.
+    required: true
+  agent-token:
+    description: The agent's own credential.
+    required: false
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "TAPPIFY_ACTION_DIR=$(cd "$GITHUB_ACTION_PATH/../.." && pwd)" >> "$GITHUB_ENV"
+    - if: inputs.agent != 'claude'
+      shell: bash
+      run: |
+        echo "::error::This workflow only runs the claude agent."
+        exit 1
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: tappify-work
+        path: ${{ runner.temp }}/tappify-work
+    - name: Install the project's packages
+      shell: bash
+      run: bash "$TAPPIFY_ACTION_DIR/src/install.sh"
+    - shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/tappify-work
+        STATE_DIR: ${{ runner.temp }}/tappify-state
+      run: node "$TAPPIFY_ACTION_DIR/src/prepare.mjs"
+    - id: agent1
+      if: inputs.agent-token != ''
+      continue-on-error: true
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+      with:
+        claude_code_oauth_token: ${{ inputs.agent-token }}
+        github_token: ${{ github.token }}
+        allowed_bots: tappify-github
+        prompt: "Read the file .tappify-run/instruction.md and do what it asks. If there is a screenshot it is next to that file, named .tappify-run/screenshot.png, .jpg or .webp: look at it. Change nothing inside .tappify-run."
+        claude_args: --max-turns 30 --allowedTools Read,Edit,Write,Glob,Grep
+    - id: after1
+      shell: bash
+      env:
+        ATTEMPT: '1'
+        AGENT_OUTCOME: ${{ steps.agent1.outcome }}
+        EXECUTION_FILE: ${{ steps.agent1.outputs.execution_file }}
+        HAS_TOKEN: ${{ inputs.agent-token != '' }}
+        STATE_DIR: ${{ runner.temp }}/tappify-state
+      run: node "$TAPPIFY_ACTION_DIR/src/attempt.mjs"
+    - id: agent2
+      if: steps.after1.outputs.retry == 'true' && inputs.agent-token != ''
+      continue-on-error: true
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+      with:
+        claude_code_oauth_token: ${{ inputs.agent-token }}
+        github_token: ${{ github.token }}
+        allowed_bots: tappify-github
+        prompt: "You changed this project as .tappify-run/instruction.md asks, and the project's check then failed. Its output is in .tappify-run/check-output.txt. Read both files, then correct your change so that the check passes. Don't change a test or a check so that it passes. Finish as the instruction asks: one or two plain sentences on what is different in the app now."
+        claude_args: --max-turns 30 --allowedTools Read,Edit,Write,Glob,Grep
+    - id: after2
+      if: steps.after1.outputs.retry == 'true'
+      shell: bash
+      env:
+        ATTEMPT: '2'
+        AGENT_OUTCOME: ${{ steps.agent2.outcome }}
+        EXECUTION_FILE: ${{ steps.agent2.outputs.execution_file }}
+        HAS_TOKEN: ${{ inputs.agent-token != '' }}
+        STATE_DIR: ${{ runner.temp }}/tappify-state
+      run: node "$TAPPIFY_ACTION_DIR/src/attempt.mjs"
+    - id: agent3
+      if: steps.after2.outputs.retry == 'true' && inputs.agent-token != ''
+      continue-on-error: true
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+      with:
+        claude_code_oauth_token: ${{ inputs.agent-token }}
+        github_token: ${{ github.token }}
+        allowed_bots: tappify-github
+        prompt: "You changed this project as .tappify-run/instruction.md asks, and the project's check then failed. Its output is in .tappify-run/check-output.txt. Read both files, then correct your change so that the check passes. Don't change a test or a check so that it passes. Finish as the instruction asks: one or two plain sentences on what is different in the app now."
+        claude_args: --max-turns 30 --allowedTools Read,Edit,Write,Glob,Grep
+    - id: after3
+      if: steps.after2.outputs.retry == 'true'
+      shell: bash
+      env:
+        ATTEMPT: '3'
+        AGENT_OUTCOME: ${{ steps.agent3.outcome }}
+        EXECUTION_FILE: ${{ steps.agent3.outputs.execution_file }}
+        HAS_TOKEN: ${{ inputs.agent-token != '' }}
+        STATE_DIR: ${{ runner.temp }}/tappify-state
+      run: node "$TAPPIFY_ACTION_DIR/src/attempt.mjs"
+    - shell: bash
+      env:
+        STATE_DIR: ${{ runner.temp }}/tappify-state
+        OUT_DIR: ${{ runner.temp }}/tappify-out
+      run: node "$TAPPIFY_ACTION_DIR/src/result.mjs"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: tappify-result
+        path: ${{ runner.temp }}/tappify-out
+        retention-days: 1
+        if-no-files-found: error

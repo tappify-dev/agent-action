@@ -1,0 +1,68 @@
+name: Tappify code fix
+
+# Called from a repository's own .github/workflows/tappify-agent.yml when Tappify starts a fix there.
+# Three jobs, so that the job running the agent can neither ask GitHub for an identity token nor push.
+on:
+  workflow_call:
+    inputs:
+      agent:
+        description: The agent that makes the change. Only "claude" for now.
+        type: string
+        required: true
+      runner:
+        description: '"linux", or "macos" for projects that only build on a Mac.'
+        type: string
+        default: linux
+    secrets:
+      agent_token:
+        description: The agent's own credential. It is used on the runner and never sent to Tappify.
+        required: false
+
+permissions: {}
+
+jobs:
+  claim:
+    name: Ask Tappify what to fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    outputs:
+      ref: ${{ steps.claim.outputs.ref }}
+      purpose: ${{ steps.claim.outputs.purpose }}
+    steps:
+      - id: claim
+        uses: tappify-dev/agent-action/actions/claim@v1
+        with:
+          agent: ${{ inputs.agent }}
+          api-url: ${{ vars.TAPPIFY_API_URL }}
+
+  fix:
+    name: Make the change and check it
+    needs: claim
+    runs-on: ${{ inputs.runner == 'macos' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.claim.outputs.ref }}
+          persist-credentials: false
+      - uses: tappify-dev/agent-action/actions/fix@v1
+        with:
+          agent: ${{ inputs.agent }}
+          agent-token: ${{ secrets.agent_token }}
+
+  report:
+    name: Tell Tappify the result
+    needs: [claim, fix]
+    if: ${{ always() && needs.claim.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: tappify-dev/agent-action/actions/report@v1
+        with:
+          api-url: ${{ vars.TAPPIFY_API_URL }}

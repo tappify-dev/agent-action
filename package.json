@@ -1,0 +1,7 @@
+{
+  "name": "tappify-agent-action",
+  "private": true,
+  "description": "The workflow Tappify starts in your repository when someone tags an agent on a piece of feedback.",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
+}
