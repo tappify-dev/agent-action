@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { callTappify, isMain } from './api.mjs';
+import { callTappify, isMain, step } from './api.mjs';
 
 const PURPOSES = ['fix', 'test'];
 const MAX_SCREENSHOT_BYTES = 10_000_000;
@@ -51,9 +51,10 @@ export async function claim(env, workDir, request = fetch) {
   return { ref: work.ref, purpose: work.purpose, screenshot: screenshot !== null, screenshotMissing: work.screenshotUrl !== null && screenshot === null };
 }
 
-if (isMain(import.meta)) {
-  const claimed = await claim(process.env, process.env.WORK_DIR);
-  appendFileSync(process.env.GITHUB_OUTPUT, `ref=${claimed.ref}\npurpose=${claimed.purpose}\n`);
-  if (claimed.screenshotMissing) console.log('::warning::The screenshot could not be downloaded; the agent works from the text alone.');
-  console.log(`Claimed a ${claimed.purpose} at ${claimed.ref}${claimed.screenshot ? ', with a screenshot' : ''}.`);
-}
+if (isMain(import.meta))
+  await step(async () => {
+    const claimed = await claim(process.env, process.env.WORK_DIR);
+    appendFileSync(process.env.GITHUB_OUTPUT, `ref=${claimed.ref}\npurpose=${claimed.purpose}\n`);
+    if (claimed.screenshotMissing) console.log('::warning::The screenshot could not be downloaded; the agent works from the text alone.');
+    console.log(`Claimed a ${claimed.purpose} at ${claimed.ref}${claimed.screenshot ? ', with a screenshot' : ''}.`);
+  });

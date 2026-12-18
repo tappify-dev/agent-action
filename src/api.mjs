@@ -41,3 +41,14 @@ export async function callTappify(env, action, body, request = fetch) {
 }
 
 export const isMain = (meta) => process.argv[1] !== undefined && meta.filename === process.argv[1];
+
+/** Runs a script's work and ends the step with one plain line when it fails. */
+export async function step(work) {
+  try {
+    await work();
+  } catch (error) {
+    const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : '';
+    console.log(`::error::${error instanceof Error ? error.message : String(error)}${cause}`);
+    process.exitCode = 1;
+  }
+}

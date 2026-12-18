@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { callTappify, isMain } from './api.mjs';
+import { callTappify, isMain, step } from './api.mjs';
 
 const RESULTS = ['changed', 'no_change', 'check_failed', 'check_already_failing', 'agent_failed', 'credential_refused', 'unsupported_file', 'too_large'];
 const FAILED = { result: 'agent_failed', summary: null, checkOutput: null, files: [] };
@@ -25,4 +25,4 @@ export async function report(env, outDir, request = fetch) {
   return body.result;
 }
 
-if (isMain(import.meta)) console.log(`Reported: ${await report(process.env, process.env.OUT_DIR)}.`);
+if (isMain(import.meta)) await step(async () => console.log(`Reported: ${await report(process.env, process.env.OUT_DIR)}.`));
