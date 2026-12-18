@@ -39,14 +39,14 @@ export function afterAttempt({ repo, stateDir, attempt, outcome, executionFile, 
 
   const { files, problem } = collect(repo, state.preexisting);
   const next = { ...state, summary: answer.summary ?? state.summary, files, problem };
-  if (state.purpose === 'fix' && files.length === 0 && problem === null) {
+  if (state.purpose === 'change' && files.length === 0 && problem === null) {
     writeState(stateDir, { ...next, check: null });
     return false;
   }
 
   const check = runCheck(repo, env);
   writeState(stateDir, { ...next, check });
-  const retry = !check.passed && state.purpose === 'fix' && attempt <= state.retries;
+  const retry = !check.passed && state.purpose === 'change' && attempt <= state.retries;
   if (retry) writeFileSync(join(repo, RUN_DIR, 'check-output.txt'), tail(check.output, MAX_OUTPUT_FOR_AGENT));
   return retry;
 }

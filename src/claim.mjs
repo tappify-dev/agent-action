@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { callTappify, isMain, step } from './api.mjs';
 
-const PURPOSES = ['fix', 'test'];
+const PURPOSES = ['change', 'test'];
 const MAX_SCREENSHOT_BYTES = 10_000_000;
 const MAX_RETRIES = 2;
 

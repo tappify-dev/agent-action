@@ -34,7 +34,7 @@ function runner({ fixId = FIX, answer, screenshot = PNG } = {}) {
   return { dir, env, calls, request };
 }
 
-const work = (over = {}) => ({ purpose: 'fix', agent: 'claude', ref: REF, maxRetries: 2, instruction: INSTRUCTION, screenshotUrl: 'https://files.test/shot', ...over });
+const work = (over = {}) => ({ purpose: 'change', agent: 'claude', ref: REF, maxRetries: 2, instruction: INSTRUCTION, screenshotUrl: 'https://files.test/shot', ...over });
 
 test('claim asks for a token for this fix only and sends it to the claim route', async () => {
   const { env, calls, request } = runner({ answer: work() });
@@ -45,7 +45,7 @@ test('claim asks for a token for this fix only and sends it to the claim route',
   assert.equal(calls[0].init.headers.authorization, 'Bearer runner-secret');
   assert.equal(calls[1].url, `${runUrl}/claim`);
   assert.equal(calls[1].init.headers.authorization, 'Bearer identity-token');
-  assert.deepEqual(claimed, { ref: REF, purpose: 'fix', screenshot: true, screenshotMissing: false });
+  assert.deepEqual(claimed, { ref: REF, purpose: 'change', screenshot: true, screenshotMissing: false });
 });
 
 test('the instruction is written to a file and nowhere else', async () => {
@@ -55,7 +55,7 @@ test('the instruction is written to a file and nowhere else', async () => {
 
   assert.equal(readFileSync(join(dir, 'instruction.md'), 'utf8'), INSTRUCTION);
   assert.deepEqual(readdirSync(dir).sort(), ['instruction.md', 'screenshot.png', 'work.json']);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'work.json'), 'utf8')), { purpose: 'fix', retries: 2, screenshot: 'screenshot.png' });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'work.json'), 'utf8')), { purpose: 'change', retries: 2, screenshot: 'screenshot.png' });
   assert.ok(!JSON.stringify(claimed).includes('feedback'));
   assert.ok(!JSON.stringify(env).includes('feedback'));
 });
@@ -68,13 +68,13 @@ test('prepare copies the files into the run folder and records what was already 
 
   assert.equal(readFileSync(join(repo, '.tappify-run/instruction.md'), 'utf8'), 'Make the button blue.');
   assert.ok(existsSync(join(repo, '.tappify-run/screenshot.png')));
-  assert.deepEqual(readState(state), { purpose: 'fix', retries: 2, preexisting: ['package-lock.json'], failed: null, summary: null, files: null, problem: null, check: null });
+  assert.deepEqual(readState(state), { purpose: 'change', retries: 2, preexisting: ['package-lock.json'], failed: null, summary: null, files: null, problem: null, check: null });
 });
 
 test('prepare copies no file it was not told is a screenshot', () => {
   const repo = repoWith({ 'src/a.ts': 'a\n' });
   const dir = workDir();
-  write(dir, 'work.json', JSON.stringify({ purpose: 'fix', retries: 9, screenshot: '../../etc/passwd' }));
+  write(dir, 'work.json', JSON.stringify({ purpose: 'change', retries: 9, screenshot: '../../etc/passwd' }));
   const state = tempDir();
   prepare(dir, repo, state);
 

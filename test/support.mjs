@@ -33,7 +33,7 @@ export function executionFile(dir, result, extra = {}) {
 }
 
 /** A work folder as the claim job leaves it. */
-export function workDir({ purpose = 'fix', retries = 2, screenshot = null } = {}) {
+export function workDir({ purpose = 'change', retries = 2, screenshot = null } = {}) {
   const dir = tempDir();
   write(dir, 'instruction.md', 'Make the button blue.');
   if (screenshot) write(dir, screenshot, 'picture');

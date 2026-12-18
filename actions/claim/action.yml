@@ -12,7 +12,7 @@ outputs:
     description: The commit to check out.
     value: ${{ steps.claim.outputs.ref }}
   purpose:
-    description: '"fix" or "test".'
+    description: '"change" or "test".'
     value: ${{ steps.claim.outputs.purpose }}
 runs:
   using: composite
