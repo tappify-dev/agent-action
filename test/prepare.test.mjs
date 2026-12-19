@@ -34,7 +34,7 @@ function runner({ fixId = FIX, answer, screenshot = PNG } = {}) {
   return { dir, env, calls, request };
 }
 
-const work = (over = {}) => ({ purpose: 'change', agent: 'claude', ref: REF, maxRetries: 2, instruction: INSTRUCTION, screenshotUrl: 'https://files.test/shot', ...over });
+const work = (over = {}) => ({ purpose: 'change', agent: 'claude', ref: REF, instruction: INSTRUCTION, screenshotUrl: 'https://files.test/shot', ...over });
 
 test('claim asks for a token for this fix only and sends it to the claim route', async () => {
   const { env, calls, request } = runner({ answer: work() });
@@ -55,7 +55,7 @@ test('the instruction is written to a file and nowhere else', async () => {
 
   assert.equal(readFileSync(join(dir, 'instruction.md'), 'utf8'), INSTRUCTION);
   assert.deepEqual(readdirSync(dir).sort(), ['instruction.md', 'screenshot.png', 'work.json']);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'work.json'), 'utf8')), { purpose: 'change', retries: 2, screenshot: 'screenshot.png' });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'work.json'), 'utf8')), { purpose: 'change', screenshot: 'screenshot.png' });
   assert.ok(!JSON.stringify(claimed).includes('feedback'));
   assert.ok(!JSON.stringify(env).includes('feedback'));
 });
@@ -68,18 +68,17 @@ test('prepare copies the files into the run folder and records what was already 
 
   assert.equal(readFileSync(join(repo, '.tappify-run/instruction.md'), 'utf8'), 'Make the button blue.');
   assert.ok(existsSync(join(repo, '.tappify-run/screenshot.png')));
-  assert.deepEqual(readState(state), { purpose: 'change', retries: 2, preexisting: ['package-lock.json'], failed: null, summary: null, files: null, problem: null, check: null });
+  assert.deepEqual(readState(state), { purpose: 'change', preexisting: ['package-lock.json'] });
 });
 
 test('prepare copies no file it was not told is a screenshot', () => {
   const repo = repoWith({ 'src/a.ts': 'a\n' });
   const dir = workDir();
-  write(dir, 'work.json', JSON.stringify({ purpose: 'change', retries: 9, screenshot: '../../etc/passwd' }));
+  write(dir, 'work.json', JSON.stringify({ purpose: 'change', screenshot: '../../etc/passwd' }));
   const state = tempDir();
   prepare(dir, repo, state);
 
   assert.deepEqual(readdirSync(join(repo, '.tappify-run')), ['instruction.md']);
-  assert.equal(readState(state).retries, 2);
 });
 
 test('a screenshot that is missing, too big or not a picture is left out, and the fix goes on', async () => {
@@ -99,7 +98,6 @@ test('claim refuses an answer it cannot use', async () => {
   assert.throws(() => workOf(work({ purpose: 'deploy' }), 'claude'), /purpose/);
   assert.throws(() => workOf(work({ agent: 'codex' }), 'claude'), /codex/);
   assert.throws(() => workOf(work({ instruction: '' }), 'claude'), /instruction/);
-  assert.equal(workOf(work({ maxRetries: 99 }), 'claude').retries, 2);
 });
 
 test('a run that Tappify did not start, or a refusal, stops before anything is written', async () => {

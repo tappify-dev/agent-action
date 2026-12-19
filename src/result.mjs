@@ -1,39 +1,54 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './api.mjs';
-import { runCheck } from './check.mjs';
-import { RUN_DIR, git } from './git.mjs';
-import { readState } from './state.mjs';
+import { collect } from './collect.mjs';
+import { restoreProtected } from './git.mjs';
+import { readState, tail } from './state.mjs';
 
-const NOTHING = { summary: null, checkOutput: null, files: [] };
+const MAX_SUMMARY = 20_000;
+const CREDENTIAL = /authentication_error|invalid (api key|bearer token|x-api-key)|oauth token|unauthorized|\b401\b|\/login/i;
 
-/** Whether the check fails on the commit as it was, with the agent's change set aside. */
-function failsWithoutTheChange(repo, env) {
-  rmSync(join(repo, RUN_DIR), { recursive: true, force: true });
-  git(repo, ['-c', 'user.name=Tappify', '-c', 'user.email=tappify@users.noreply.github.com', 'stash', 'push', '--include-untracked', '--quiet']);
-  return runCheck(repo, env);
+/** What the agent said last, and whether its run ended in an error. */
+export function agentAnswer(executionFile) {
+  if (!executionFile || !existsSync(executionFile)) return { summary: null, failed: true, text: '' };
+  const text = readFileSync(executionFile, 'utf8');
+  try {
+    const turns = JSON.parse(text);
+    const last = Array.isArray(turns) ? turns.findLast((turn) => turn?.type === 'result') : null;
+    if (!last) return { summary: null, failed: true, text };
+    const summary = typeof last.result === 'string' && last.result.trim() !== '' ? tail(last.result.trim(), MAX_SUMMARY) : null;
+    return { summary, failed: last.is_error === true || (typeof last.subtype === 'string' && last.subtype !== 'success'), text };
+  } catch {
+    return { summary: null, failed: true, text };
+  }
 }
 
-/** The one result this run reports. */
-export function resultOf(state, repo, env = process.env) {
-  const told = { ...NOTHING, summary: state.summary };
-  if (state.failed) return { ...told, result: state.failed };
-  if (state.check === null) return { ...told, result: 'no_change' };
-  if (state.check.passed) {
-    if (state.purpose === 'test') return { ...told, result: 'no_change' };
-    return state.problem ? { ...told, result: state.problem } : { ...told, result: 'changed', files: state.files };
+/** The one result this run reports: the agent's answer and the files it changed, protected paths put back first. */
+export function resultOf({ repo, stateDir, outcome, executionFile, hasToken }) {
+  const state = readState(stateDir);
+  const answer = agentAnswer(executionFile);
+  restoreProtected(repo);
+
+  if (!hasToken || outcome !== 'success' || answer.failed) {
+    const refused = !hasToken || CREDENTIAL.test(answer.text.slice(-20_000));
+    return { result: refused ? 'credential_refused' : 'agent_failed', summary: answer.summary, files: [] };
   }
-  if (state.purpose === 'test' || (state.files.length === 0 && state.problem === null))
-    return { ...told, result: 'check_already_failing', checkOutput: state.check.output };
-  const before = failsWithoutTheChange(repo, env);
-  return before.passed
-    ? { ...told, result: 'check_failed', checkOutput: state.check.output }
-    : { ...told, result: 'check_already_failing', checkOutput: before.output };
+  if (state.purpose === 'test') return { result: 'no_change', summary: answer.summary, files: [] };
+
+  const { files, problem } = collect(repo, state.preexisting);
+  if (problem) return { result: problem, summary: answer.summary, files: [] };
+  return files.length === 0 ? { result: 'no_change', summary: answer.summary, files: [] } : { result: 'changed', summary: answer.summary, files };
 }
 
 if (isMain(import.meta)) {
   const { env } = process;
-  const result = resultOf(readState(env.STATE_DIR), env.GITHUB_WORKSPACE);
+  const result = resultOf({
+    repo: env.GITHUB_WORKSPACE,
+    stateDir: env.STATE_DIR,
+    outcome: env.AGENT_OUTCOME,
+    executionFile: env.EXECUTION_FILE,
+    hasToken: env.HAS_TOKEN === 'true',
+  });
   mkdirSync(env.OUT_DIR, { recursive: true });
   writeFileSync(join(env.OUT_DIR, 'result.json'), JSON.stringify(result));
   console.log(`Result: ${result.result}${result.files.length > 0 ? `, ${result.files.length} file(s)` : ''}.`);

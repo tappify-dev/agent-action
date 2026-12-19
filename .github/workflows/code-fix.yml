@@ -9,10 +9,6 @@ on:
         description: The agent that makes the change. Only "claude" for now.
         type: string
         required: true
-      runner:
-        description: '"linux", or "macos" for projects that only build on a Mac.'
-        type: string
-        default: linux
     secrets:
       agent_token:
         description: The agent's own credential. It is used on the runner and never sent to Tappify.
@@ -38,10 +34,10 @@ jobs:
           api-url: ${{ vars.TAPPIFY_API_URL }}
 
   fix:
-    name: Make the change and check it
+    name: Make the change
     needs: claim
-    runs-on: ${{ inputs.runner == 'macos' && 'macos-latest' || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:

@@ -4,7 +4,6 @@ import { callTappify, isMain, step } from './api.mjs';
 
 const PURPOSES = ['change', 'test'];
 const MAX_SCREENSHOT_BYTES = 10_000_000;
-const MAX_RETRIES = 2;
 
 /** The picture's file extension from its first bytes; null when it is not a picture an agent can read. */
 export function pictureKind(bytes) {
@@ -16,13 +15,12 @@ export function pictureKind(bytes) {
 
 /** What Tappify answered, checked before any of it is used in a later step. */
 export function workOf(answer, agent) {
-  const { purpose, ref, instruction, maxRetries, screenshotUrl } = answer ?? {};
+  const { purpose, ref, instruction, screenshotUrl } = answer ?? {};
   if (!PURPOSES.includes(purpose)) throw new Error('Tappify answered with an unknown purpose.');
   if (typeof ref !== 'string' || !/^[0-9a-f]{40}$/.test(ref)) throw new Error('Tappify answered without a commit to check out.');
   if (typeof instruction !== 'string' || instruction === '') throw new Error('Tappify answered without an instruction.');
   if (answer.agent !== agent) throw new Error(`This workflow runs ${agent}, and the fix asks for ${String(answer.agent)}.`);
-  const retries = Number.isInteger(maxRetries) ? Math.max(0, Math.min(maxRetries, MAX_RETRIES)) : MAX_RETRIES;
-  return { purpose, ref, instruction, retries, screenshotUrl: typeof screenshotUrl === 'string' ? screenshotUrl : null };
+  return { purpose, ref, instruction, screenshotUrl: typeof screenshotUrl === 'string' ? screenshotUrl : null };
 }
 
 async function screenshotOf(url, request) {
@@ -47,7 +45,7 @@ export async function claim(env, workDir, request = fetch) {
   mkdirSync(workDir, { recursive: true });
   writeFileSync(join(workDir, 'instruction.md'), work.instruction);
   if (screenshot) writeFileSync(join(workDir, screenshot.name), screenshot.bytes);
-  writeFileSync(join(workDir, 'work.json'), JSON.stringify({ purpose: work.purpose, retries: work.retries, screenshot: screenshot?.name ?? null }));
+  writeFileSync(join(workDir, 'work.json'), JSON.stringify({ purpose: work.purpose, screenshot: screenshot?.name ?? null }));
   return { ref: work.ref, purpose: work.purpose, screenshot: screenshot !== null, screenshotMissing: work.screenshotUrl !== null && screenshot === null };
 }
 

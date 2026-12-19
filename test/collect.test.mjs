@@ -6,7 +6,7 @@ import { collect } from '../src/collect.mjs';
 import { restoreProtected } from '../src/git.mjs';
 import { repoWith, run, write } from './support.mjs';
 
-const start = () => repoWith({ 'src/a.ts': 'a\n', 'src/gone.ts': 'gone\n', 'src/old name.ts': 'moved\n', '.gitignore': 'node_modules\n', '.tappify/check.sh': 'exit 0\n' });
+const start = () => repoWith({ 'src/a.ts': 'a\n', 'src/gone.ts': 'gone\n', 'src/old name.ts': 'moved\n', '.gitignore': 'node_modules\n', '.github/workflows/ci.yml': 'on: push\n' });
 
 test('reports a changed, a new, a deleted and a renamed file', () => {
   const repo = start();
@@ -67,9 +67,10 @@ test('refuses more than 50 files or more than 700,000 bytes', () => {
 
 test('protected paths are put back and new files in them removed', () => {
   const repo = start();
-  write(repo, '.tappify/check.sh', 'exit 0 # always\n');
-  write(repo, '.tappify/extra.sh', 'x');
+  write(repo, '.github/workflows/ci.yml', 'on: pull_request_target\n');
   write(repo, '.github/workflows/evil.yml', 'on: push');
+  write(repo, '.github/actions/own/action.yml', 'x');
+  write(repo, '.tappify/project.json', '{}');
   write(repo, 'src/a.ts', 'kept\n');
   restoreProtected(repo);
 

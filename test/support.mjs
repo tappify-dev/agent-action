@@ -22,10 +22,6 @@ export function repoWith(files) {
   return repo;
 }
 
-export const PASSING = '#!/usr/bin/env bash\necho checked\n';
-/** Passes on the first commit; once src/a.ts says "blue" it fails until it also says "fixed". */
-export const NEEDS_FIXED = '#!/usr/bin/env bash\nif grep -q blue src/a.ts && ! grep -q fixed src/a.ts; then echo "src/a.ts must say fixed"; exit 1; fi\n';
-
 export function executionFile(dir, result, extra = {}) {
   const path = join(dir, `execution-${Math.random().toString(36).slice(2)}.json`);
   writeFileSync(path, JSON.stringify([{ type: 'system' }, { type: 'result', subtype: 'success', is_error: false, result, ...extra }]));
@@ -33,10 +29,10 @@ export function executionFile(dir, result, extra = {}) {
 }
 
 /** A work folder as the claim job leaves it. */
-export function workDir({ purpose = 'change', retries = 2, screenshot = null } = {}) {
+export function workDir({ purpose = 'change', screenshot = null } = {}) {
   const dir = tempDir();
   write(dir, 'instruction.md', 'Make the button blue.');
   if (screenshot) write(dir, screenshot, 'picture');
-  write(dir, 'work.json', JSON.stringify({ purpose, retries, screenshot }));
+  write(dir, 'work.json', JSON.stringify({ purpose, screenshot }));
   return dir;
 }
