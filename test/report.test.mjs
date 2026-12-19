@@ -44,7 +44,7 @@ test('report sends the result with a fresh token and fails loudly when it is not
 
   assert.equal(await report(env, dir, request(204)), 'no_change');
   assert.deepEqual(sent[0], {
-    url: 'https://api.tappify.ai/code-fix-runs/0f8fad5b-d9cb-469f-a165-70867728950e/report',
+    url: 'https://api.tappify.ai/api/v1/code-fix-runs/0f8fad5b-d9cb-469f-a165-70867728950e/report',
     body: { result: 'no_change', summary: 'Which button?', checkOutput: null, files: [] },
     authorization: 'Bearer identity',
   });

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const DEFAULT_API = 'https://api.tappify.ai';
+const API_PATH = '/api/v1';
 const FIX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The fix this run was started for, from the event that started it. */
@@ -11,10 +12,20 @@ export function fixIdOf(env, read = readFileSync) {
   return fixId;
 }
 
-export function runUrlOf(env, fixId) {
+function baseOf(env) {
   const base = (env.TAPPIFY_API_URL || DEFAULT_API).replace(/\/+$/, '');
   if (!/^https:\/\//.test(base)) throw new Error('TAPPIFY_API_URL must start with https://');
-  return `${base}/code-fix-runs/${fixId}`;
+  return base;
+}
+
+/** The name of this fix's run, which the identity token is issued for. */
+export function runUrlOf(env, fixId) {
+  return `${baseOf(env)}/code-fix-runs/${fixId}`;
+}
+
+/** Where Tappify serves the routes for this fix. */
+export function routeUrlOf(env, fixId) {
+  return `${baseOf(env)}${API_PATH}/code-fix-runs/${fixId}`;
 }
 
 /** A fresh identity token from GitHub, good only for this fix. It is never printed. */
@@ -31,9 +42,9 @@ async function identityToken(env, audience, request) {
 
 /** Calls one of Tappify's two routes for this fix. */
 export async function callTappify(env, action, body, request = fetch) {
-  const runUrl = runUrlOf(env, fixIdOf(env));
-  const token = await identityToken(env, runUrl, request);
-  return request(`${runUrl}/${action}`, {
+  const fixId = fixIdOf(env);
+  const token = await identityToken(env, runUrlOf(env, fixId), request);
+  return request(`${routeUrlOf(env, fixId)}/${action}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify(body ?? {}),

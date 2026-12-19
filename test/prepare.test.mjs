@@ -43,7 +43,7 @@ test('claim asks for a token for this fix only and sends it to the claim route',
   const runUrl = `https://api.tappify.ai/code-fix-runs/${FIX}`;
   assert.equal(calls[0].url, `https://github.test/token?x=1&audience=${encodeURIComponent(runUrl)}`);
   assert.equal(calls[0].init.headers.authorization, 'Bearer runner-secret');
-  assert.equal(calls[1].url, `${runUrl}/claim`);
+  assert.equal(calls[1].url, `https://api.tappify.ai/api/v1/code-fix-runs/${FIX}/claim`);
   assert.equal(calls[1].init.headers.authorization, 'Bearer identity-token');
   assert.deepEqual(claimed, { ref: REF, purpose: 'change', screenshot: true, screenshotMissing: false });
 });
@@ -115,7 +115,7 @@ test('a run that Tappify did not start, or a refusal, stops before anything is w
 test('TAPPIFY_API_URL moves both the audience and the call, and must be https', async () => {
   const staging = runner({ answer: work() });
   await claim({ ...staging.env, TAPPIFY_API_URL: 'https://staging.api.tappify.ai/' }, tempDir(), staging.request);
-  assert.equal(staging.calls[1].url, `https://staging.api.tappify.ai/code-fix-runs/${FIX}/claim`);
+  assert.equal(staging.calls[1].url, `https://staging.api.tappify.ai/api/v1/code-fix-runs/${FIX}/claim`);
 
   const plain = runner({ answer: work() });
   await assert.rejects(claim({ ...plain.env, TAPPIFY_API_URL: 'http://evil.test' }, tempDir(), plain.request), /https/);
